@@ -113,6 +113,154 @@ uv run start_server.py          # 預設 8080
   3. 擠出長度縮短，按住約 0.5 秒就會出來。
 - **補充**：「剩餘」算的是**所有**粉刺（鼻頭角栓＋臉頰黑頭）。痘痘清光後，黑頭還在的話數字當然還在（正常設計）。
 
+## 部署到 GitHub Pages（選用）
+
+整個資料夾就是純靜態網站（HTML + ES 模組 + 字型 + 幾個 `.bin`），Pages 直接吃，不用 build、不用 CI 也能上。
+**已驗證**：398 個內部引用（`import`／`fetch`／`new URL`／CSS `url()`／`src`／`href`）**大小寫完全相符**，
+從 Windows 搬到 Linux 主機不會 404（Windows 不分大小寫，這是最常見的陷阱）。
+
+### 0. 事前
+
+- 免費帳號要 **公開 repo**（Private ＋ Pages 需 Pro）。
+- 先在 GitHub 建一個**空 repo**（不要勾 README／.gitignore）。
+- 這個資料夾已經有 git repo（分支 `master`）與 `.nojekyll`、`.gitignore`，但兩者還沒進版控：
+
+```bash
+cd D:/下載/game
+git add -A
+git commit -m "local build + mods"
+```
+
+### A. 用 HTTPS ＋ PAT（最快，但 token 是全帳號權限）
+
+```bash
+git remote add origin https://github.com/<you>/<repo>.git
+git branch -M main
+git push -u origin main
+```
+
+推送時帳號填 GitHub 使用者名稱、密碼欄位貼 **Personal Access Token**（Fine-grained，選那個 repo、給 Contents: Read and write）。
+缺點：token 能碰到的範圍比這個 repo 大，外洩風險也比較高。
+
+### B. 用 Deploy Key（推薦：一把鑰匙只給這一個 repo 的寫入權）
+
+Deploy key 是「綁在單一 repo 上的 SSH 公鑰」，沒有帳號其他權限，適合放本機或 CI。
+
+1. **產生金鑰**（一台機器一把；路徑自己取，別覆蓋預設的 `id_ed25519`）
+
+   ```bash
+   ssh-keygen -t ed25519 -C "hanakakusen pages" -f ~/.ssh/hanakakusen_deploy
+   # 出現 passphrase 提示時可直接 Enter（不設密碼），或設一組再用 ssh-agent
+   ```
+   產生兩個檔：`hanakakusen_deploy`（私鑰，**留在本機、不要上傳**）、`hanakakusen_deploy.pub`（公鑰）。
+
+2. **複製公鑰**（Windows 直接進剪貼簿）
+
+   ```bash
+   cat ~/.ssh/hanakakusen_deploy.pub | clip
+   ```
+
+3. **加到 GitHub**：repo → **Settings → Deploy keys → Add deploy key**
+   - Title：`laptop`（隨便取）
+   - Key：貼上公鑰（`ssh-ed25519 AAAA…` 一整行）
+   - ✅ **Allow write access** ← 要 `push` 就**一定要勾**，沒勾只能讀
+
+4. **設定 SSH 別名**（避免跟其他 GitHub 金鑰／`id_rsa` 打架）
+   編輯 `C:\Users\<你>\.ssh\config`（沒有就新建）：
+
+   ```
+   Host github-hanakakusen
+     HostName github.com
+     User git
+     IdentityFile ~/.ssh/hanakakusen_deploy
+     IdentitiesOnly yes
+   ```
+
+5. **remote 用這個別名指向 repo**
+
+   ```bash
+   git remote add origin git@github-hanakakusen:<you>/<repo>.git
+   # 已經有 origin 的話：git remote set-url origin git@github-hanakakusen:<you>/<repo>.git
+   git branch -M main
+   git push -u origin main
+   ```
+
+6. **驗證連線**
+
+   ```bash
+   ssh -T git@github-hanakakusen
+   ```
+   成功會顯示：
+   `Hi <you>/<repo>! You've successfully authenticated, but GitHub does not provide shell access.`
+
+> 也可以不用 `~/.ssh/config`，改成單次指定：
+> `GIT_SSH_COMMAND='ssh -i ~/.ssh/hanakakusen_deploy -o IdentitiesOnly=yes' git push`
+> 或用 ssh-agent：`eval $(ssh-agent -s) && ssh-add ~/.ssh/hanakakusen_deploy`
+
+### C. 開啟 Pages（兩種方式都一樣）
+
+repo → **Settings → Pages → Build and deployment → Source: Deploy from a branch →
+Branch: `main` / 資料夾 `/ (root)` → Save**。約 30～60 秒後生效。
+
+- `https://<you>.github.io/<repo>/` → 根目錄 `index.html` 會自動跳去遊戲
+- `https://<you>.github.io/<repo>/hanakakusen/index.html` → 直接開遊戲
+
+### D. 之後更新
+
+```bash
+cd D:/下載/game
+git add -A
+git commit -m "tweak plugs"
+git push
+```
+
+Pages 會自動重建。想讓回訪者不吃 CDN 快取，就把 `hanakakusen/index.html` 裡的 `?v=` 號碼往上加。
+
+### E. 目錄結構不能壓平
+
+`main.js` 用 `../common/...` 讀模組，HTML **必須留在資源根目錄的下一層**：
+
+```
+/<repo>/index.html                ← 選用（跳轉用）
+/<repo>/hanakakusen/index.html    + *.js、fonts/、snd/
+/<repo>/common/...                ← three.js、頭部模組、data/*.bin
+/<repo>/facemake/、/koe/
+```
+
+想放在子路徑（例如 `/<repo>/game/`）就把**所有資料夾**一起搬進 `game/`，維持相對深度。
+
+### F. 部署後和本機不同的地方
+
+| | 本機（`start_server.py`） | GitHub Pages |
+| --- | --- | --- |
+| 意見箱（`/api/koe/post`） | 寫進 `koe_inbox/koe_inbox.jsonl` | 404，畫面顯示「いまは送れませんでした」 |
+| COPY-GUARD 提示條 | 不出現（localhost 在白名單） | **會出現**在畫面下方：「このゲームの本家は oichikonnyaku.com です」 |
+| mp3 Range 請求 | 由 `start_server.py` 處理 | Pages CDN 自己處理（那批 mp3 目前沒用到） |
+
+要拿掉的話：
+
+- 意見箱：刪掉 HTML 裡 `data-koe` 的按鈕，或把 `koe/koe.js` 第 77 行的 `/api/koe/post` 改成自己的 Formspree／Cloudflare Worker。
+- 提示條：刪掉 `hanakakusen/index.html` 裡 `<!-- COPY-GUARD:START … END -->` 整段。
+
+### G. 疑難排解
+
+| 症狀 | 原因／解法 |
+| --- | --- |
+| `Permission denied (publickey)` | 私鑰沒被用到：`~/.ssh/config` 的 `Host` 別名和 remote 不一致、忘了 `IdentitiesOnly yes`，或 remote 還是 `https://` |
+| `Key is already in use` | 同一把公鑰已綁在別的 repo。deploy key 只能綁一個 repo → 另外產一把 |
+| `remote: Permission to … denied` | 加 key 時沒勾 **Allow write access** |
+| `Host key verification failed` | 第一次連線要確認指紋，輸入 `yes` |
+| 網站 404 | Pages 還沒建好（等 1 分鐘）、分支／資料夾選錯、或 repo 是 private（免費帳號不支援） |
+| 樣式、模組 404 | 目錄被壓平，或 HTML 沒放在資源根目錄的下一層 |
+| Jekyll 相關錯誤 | `.nojekyll` 沒 commit（`git add .nojekyll`） |
+
+### H. 其他
+
+- 檔案大小：全部約 22 MB（字型 4.9 MB／363 檔、音效 1.3 MB、three.js 0.7 MB），遠低於 1 GB repo／單檔 100 MB 上限。
+- `preview/`（截圖）與 `koe_inbox/` 已在 `.gitignore`，不會上傳。
+- 免費帳號建置約每小時 10 次，正常使用不會撞到。
+- 要自動化又不想管金鑰，可以用 GitHub Actions ＋ `actions/deploy-pages`（用內建 `GITHUB_TOKEN`，不需要 deploy key）。
+
 ## 注意
 
 - 對外連線為零（開頁面確認過）。字型、3D、音效、圖片全在本地。
