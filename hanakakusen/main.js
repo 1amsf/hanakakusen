@@ -9,7 +9,7 @@ import * as THREE from '../common/three.module.min.js';
 import {loadHead,loadAO,loadKnobs,applyKnobs,normalsOf} from '../common/head/fitted.js?v=6';
 import {createSkin,SKINS} from '../common/head/skin.js?v=5';
 import {createSurf,boundFace} from '../common/head/surf.js';
-import {placePores,createPlugs,noseW,noseTri,PRM,PRESS_PARS,pressGL,NOSES,BOSS_MIX} from './plugs.js?v=23';
+import {placePores,createPlugs,noseW,noseTri,PRM,PRESS_PARS,pressGL,NOSES,BOSS_MIX,acneSpots,faceSurface} from './plugs.js?v=25';
 import {createTweezers} from './tweezers.js?v=2';
 import {createPusher} from './pusher.js?v=5';
 import {createTissue} from './tissue.js?v=7';
@@ -33,18 +33,24 @@ let CNT_ON=store.get('kakusen_cnt',1)!==0;const CN={sig:'',long:0};   /* のこ�
 /* 専務を出すか（2026-12-08、作者の希望：専務は吸引器より話題になりそうなので、木・金あたりに作者の好きな時刻に出す。
    専務・専務のためのもの（赤ら鼻・硬い／埋まった／長い角栓、つまみの 赤ら鼻・硬さ・埋まり具合・めずらしい角栓）は、SENMU_ON が false のあいだ出さない。
    出すときは SENMU_ON を true にするだけ（index.html の .smu を隠す CSS も html.smu で外れる）。確認用の画面（本番以外）だけ #senmu で先に見られる） */
-const SENMU_ON=false||(LOCAL&&HP.has('senmu'));if(SENMU_ON)document.documentElement.classList.add('smu');
-const WHOS=SENMU_ON?['boss','shin','senpai','senmu']:['boss','shin','senpai'],WNAME={boss:'部長',shin:'新卒',senpai:'先輩',senmu:'専務'},WHO=(()=>{const q=new URLSearchParams(location.search).get('who')||HP.get('who');if(WHOS.includes(q))return q;const v=store.get('kakusen_who','boss');return WHOS.includes(v)?v:'boss';})();
+const SENMU_ON=true;if(SENMU_ON)document.documentElement.classList.add('smu');   /* 2026-12-09：ローカル版で専務を出す（作者の希望で追加） */
+const WHOS=['boss','shin','senpai','senmu','shacho'],WNAME={boss:'部長',shin:'新卒',senpai:'先輩',senmu:'専務',shacho:'社長'},WHO=(()=>{const q=new URLSearchParams(location.search).get('who')||HP.get('who');if(WHOS.includes(q))return q;const v=store.get('kakusen_who','boss');return WHOS.includes(v)?v:'boss';})();
 /* 専務（2026-12-08、枝 hanakakusen-senmu。ご意見箱の「部長より上を」から）：顔は新しく作らず、部長の頭（data/boss）に共通の頭の「顔の形のつまみ」（fitted.js の applyKnobs）をかけた形。
    目・眉・まつげは部長のまま（目の大きさのつまみはない）。肌の数字は skin.js を書きかえず、BAKE の over（地の色・てかり・毛穴・しみ・くすみ・赤み）で渡す。小鼻が広いぶん dax（小鼻の幅の差）を足す。
    赤ら鼻（小鼻・鼻先だけの赤み）は skin.js にないので、ringPatch で肌の材質に足す（専務のときだけ。ほかの人の式は変えない）。数字は Claude の下書き、作者が見て直す */
-const SENMU={knobs:{alarWide:3,alarSize:25,tipSize:25,noseLong:1.6,noseHigh:1.2,hump:1.8,bridgeWide:18,jowl:3,naso:2.5,eyeBag:2.5,eyeHole:1.2,mouthCorner:1.2,hollow:.8},dax:.0025,nr:.5};
-const HEADW=WHO==='senmu'?'boss':WHO;
+const SENMU={head:'shin',dax:.0022,nr:.5,knobs:{alarWide:2.2,alarSize:18,tipSize:14,noseLong:1.3,noseHigh:1,hump:1.3,bridgeWide:13,jowl:1.4,naso:1.8,eyeBag:1,eyeHole:.8,mouthCorner:.9,hollow:.7,malar:1,chinLong:.8,trough:.7,browBone:.5}};   /* 2026-12-09：頭は新卒のもの（部長と別の顔にする） */
+/* 社長（2026-12-09、追加）：部長の頭に、もっと大きな鼻・たるんだあごのつまみ。肌はいちばん油っぽく、赤ら鼻も強い */
+const SHACHO={head:'senpai',dax:.0026,nr:.6,knobs:{alarWide:3,alarSize:22,tipSize:22,noseLong:2.2,noseHigh:.8,hump:1.9,bridgeWide:22,jowl:3,naso:2.4,eyeBag:2.4,eyeHole:2,mouthCorner:1.8,hollow:1.3,malar:2.4,chinOut:1.8,chinWide:3.5,chinLong:2.6,trough:1.4,browBone:2}};   /* 2026-12-09：頭は先輩のもの */
+/* 部長の頭を使う人（つまみをかける人）。ほかの人は、その人じぶんの頭がある */
+const VAR={senmu:SENMU,shacho:SHACHO},VF=VAR[WHO]||null;
+const HEADW=VF?VF.head:WHO;   /* 専務＝新卒の頭、社長＝先輩の頭（部長の頭を使いまわさない） */
 /* 「調整」の肌のつまみ（段階3）：.5＝そのお客さまの標準。赤ら鼻は専務の .5 から、ほかの人は 0 から（.5 より上で足す）。テカリは焼くときの shine を倍・半分へ */
-const lk5=v=>v==null?.5:v,nrVal=()=>{const v=lk5(S.look.nr),b=WHO==='senmu'?SENMU.nr:0;return b*Math.min(1,v/.5)+Math.max(0,(v-.5)/.5)*.6;},nrUse=()=>WHO==='senmu'||lk5(S.look.nr)>.504;
+const lk5=v=>v==null?.5:v,nrVal=()=>{const v=lk5(S.look.nr),b=VF?VF.nr:0;return b*Math.min(1,v/.5)+Math.max(0,(v-.5)/.5)*.6;},nrUse=()=>!!VF||lk5(S.look.nr)>.504;
 const bakeOver=()=>{const b=Object.assign({},BAKE[WHO]),v=lk5(S.look.shine);if(Math.abs(v-.5)>.004)b.shine=Math.min(1.6,(b.shine||0)*Math.pow(2,(v-.5)*2));return b;};
 const tnOf=()=>({dirt:lk5(S.look.dirt),len:lk5(S.look.len),hrd:lk5(S.look.hrd),nk:lk5(S.look.nk),hair:lk5(S.look.hair)});   /* 頭・目・さえぎりのファイルは部長のもの */
-const BAKE={boss:{shine:.55,pore:1.7},shin:{shine:.5,pore:1.35},senpai:{shine:.26,pore:.75},senmu:{shine:1,pore:2.3,base:[178,137,112],spot:18,dull:.25,red:.2,under:.9,dax:.0026+SENMU.dax}},MIX=WHO==='boss'&&!HP.has('nomix')?(SENMU_ON?BOSS_MIX:Object.assign({},BOSS_MIX,{nk:null})):null;   /* 部長にも毛まじりとあとから白を少し（作者の OK、12-04）。#nomix で前の部長（手元の見比べ用） */
+const BAKE={boss:{shine:.55,pore:1.7,acne:7,acneS:.7,acneZ:0},shin:{shine:.5,pore:1.35,acne:11,acneS:.7,acneZ:0},senpai:{shine:.26,pore:.75,acne:4,acneS:.68,acneZ:0},senmu:{shine:1,pore:2.3,base:[201,166,142],spot:16,dull:.22,red:.2,under:.9,acne:15,acneS:.72,acneZ:0},shacho:{shine:1.15,pore:2.6,base:[193,155,128],spot:20,dull:.28,red:.24,under:1.1,acne:20,acneS:.75,acneZ:0}};
+const ACNE_OF=who=>acneSpots(Object.assign({},BAKE[who]));   /* 肌に焼くニキビと同じ場所（plugs.js の acneSpots＝skin.js と同じ乱数） */
+const MIX=WHO==='boss'&&!HP.has('nomix')?(SENMU_ON?BOSS_MIX:Object.assign({},BOSS_MIX,{nk:null})):null;   /* 部長にも毛まじりとあとから白を少し（作者の OK、12-04）。#nomix で前の部長（手元の見比べ用） */
 let touch=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&!matchMedia('(any-pointer:fine)').matches);
 /* 指かどうか（2026-12-06、ご意見箱「Android で道具の位置をずらしても、指と同じ位置に出る」から）。
    道具を指の上にずらすのは pointerType が mouse でないときだけ。端末によっては指でも mouse と届くことがある（Android のタブレット・ペン対応の機種・アプリの中のブラウザなど）。
@@ -130,7 +136,7 @@ function ringPatch(mat){const ob=mat.onBeforeCompile,a='float f=exp(-r2)*aSoft;'
     /* 押された所の血が引いて白っぽくなるのを、少しはっきり（見つからなければ、もとのまま） */
     {const m='diffuseColor.rgb*vec3(1.07,1.03,1.01)+.008,bl*.7';if(sh.fragmentShader.includes(m))sh.fragmentShader=sh.fragmentShader.replace(m,'diffuseColor.rgb*vec3(1.05,1.1,1.1)+.012,min(1.,bl*1.25)');}
     /* 専務の赤ら鼻：小鼻・鼻先に赤み（焼いた色に掛ける。uNR＝強さ）。専務のときだけ式を足す */
-    if(nrUse()){const an='diffuseColor.rgb=pow(sc,vec3(2.2))*uTint;';if(sh.fragmentShader.includes(an)){sh.uniforms.uNR=PU.uNR;sh.fragmentShader=sh.fragmentShader.replace('void main()','uniform float uNR;\nvoid main()').replace(an,an+`{vec2 nq=vec2(abs(vP0.x),vP0.y);float nw=exp(-dot((nq-vec2(0.,-.035))/vec2(.012,.011),(nq-vec2(0.,-.035))/vec2(.012,.011)))+exp(-dot((nq-vec2(${(.0175+(WHO==='senmu'?BAKE.senmu.dax:(SKINS[WHO]&&SKINS[WHO].dax)||0)).toFixed(4)},-.0405))/vec2(.0085,.0075),(nq-vec2(${(.0175+(WHO==='senmu'?BAKE.senmu.dax:(SKINS[WHO]&&SKINS[WHO].dax)||0)).toFixed(4)},-.0405))/vec2(.0085,.0075)))*1.1+.35*exp(-dot((nq-vec2(0.,-.022))/vec2(.006,.012),(nq-vec2(0.,-.022))/vec2(.006,.012)));
+    if(nrUse()){const an='diffuseColor.rgb=pow(sc,vec3(2.2))*uTint;';if(sh.fragmentShader.includes(an)){sh.uniforms.uNR=PU.uNR;sh.fragmentShader=sh.fragmentShader.replace('void main()','uniform float uNR;\nvoid main()').replace(an,an+`{vec2 nq=vec2(abs(vP0.x),vP0.y);float nw=exp(-dot((nq-vec2(0.,-.035))/vec2(.012,.011),(nq-vec2(0.,-.035))/vec2(.012,.011)))+exp(-dot((nq-vec2(${(.0175+(VF?VF.dax:(SKINS[WHO]&&SKINS[WHO].dax)||0)).toFixed(4)},-.0405))/vec2(.0085,.0075),(nq-vec2(${(.0175+(VF?VF.dax:(SKINS[WHO]&&SKINS[WHO].dax)||0)).toFixed(4)},-.0405))/vec2(.0085,.0075)))*1.1+.35*exp(-dot((nq-vec2(0.,-.022))/vec2(.006,.012),(nq-vec2(0.,-.022))/vec2(.006,.012)));
           nw=min(1.,nw)*uNR*(.78+.44*fract(sin(dot(floor(vP0.xy*3000.),vec2(12.9898,78.233)))*43758.5453));diffuseColor.rgb*=mix(vec3(1.),vec3(.97,.62,.66),nw);}`);}else console.warn('角栓：専務の赤ら鼻の式を足せませんでした');}
     if(!S.ring){console.warn('角栓：肌の沈みの式が見つからないので、輪の形にしないで動かします（skin.js が変わった？）');PU.uPrK.value=0;S.ring=false;}};
   mat.customProgramCacheKey=()=>'kakusen-skin3'+(nrUse()?'nr':'');mat.needsUpdate=true;return mat;}
@@ -138,16 +144,18 @@ function ringPatch(mat){const ob=mat.onBeforeCompile,a='float f=exp(-r2)*aSoft;'
 /* ===== 読みこみ ===== */
 async function boot(){
   const [H,AO]=await Promise.all([loadHead(HEADW),loadAO(HEADW)]);T=H.T;nv=T.nv;
-  if(WHO==='senmu'){const KN=await loadKnobs('boss'),b0=H.pos;H.pos=applyKnobs(KN,T,b0,SENMU.knobs);   /* 専務：部長の形に、つまみをかける */
+  if(VF){const KN=await loadKnobs(VF.head),b0=H.pos;H.pos=applyKnobs(KN,T,b0,VF.knobs);   /* 専務：部長の形に、つまみをかける */
     /* 鼻の穴（肌の焼き方・毛穴を置かない所）も、いちばん近い点の動いた分だけずらす */
     const n=H.meta.skin&&H.meta.skin.nostril;if(n){let bi=-1,bd=1e9;for(let i=0;i<nv;i++){if(b0[i*3]<0)continue;const d=Math.hypot(b0[i*3]-n.c[0],b0[i*3+1]-n.c[1],b0[i*3+2]-n.c[2]);if(d<bd){bd=d;bi=i;}}
       H.meta={...H.meta,skin:{...H.meta.skin,nostril:{...n,c:n.c.map((v,k)=>v+H.pos[bi*3+k]-b0[bi*3+k])}}};}}
   geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(H.pos),3));geo.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(nv*3),3));geo.setAttribute('uv',new THREE.BufferAttribute(T.uv,2));geo.setIndex(new THREE.BufferAttribute(T.index,1));
   skin=createSkin(THREE,renderer,T,{size:SKIN_SIZE});PU={uPrC:skin.U.uPrC,uPrD:skin.U.uPrD,uPrK:{value:1},uNR:{value:0}   /* uNR＝専務の赤ら鼻の強さ（専務のときだけ使う）。uPrK＝輪のまんなかのふくらみ。技術試作3で 1.12→1（まんなかは平ら）。深く押しこむと、網の目のあらさで、まんなかがとがって見えたため */};
-  const A=skin.attrs(H.pos,normalsOf),K=WHO==='senmu'?{...SKINS.boss,dax:BAKE.senmu.dax}:SKINS[WHO],soft=softOf(H.pos,A,K.dax||0);
+  const A=skin.attrs(H.pos,normalsOf),K=VF?{...SKINS[VF.head],dax:VF.dax}:SKINS[WHO],soft=softOf(H.pos,A,K.dax||0);
   for(const [k,n,a] of [['aLip',3,A.aLip],['aEye',3,A.aEye],['aReg',4,A.aReg],['aCurv',1,A.aCurv],['aAO',1,AO],['aSoft',1,soft]])geo.setAttribute(k,new THREE.BufferAttribute(a,n));
   geo.attributes.normal.array.set(A.normal);geo.computeBoundingSphere();
   P={H,A,AO,base:H.pos,soft,K};
+  /* 涙の出る所（目のふち）。つまみをかけたあとの形から、平面の座標で拾う */
+  try{const fs=faceSurface(T,H.pos);EYES=[[-.029,-.015],[.029,-.015]].map(([x,y])=>fs(x,y)).filter(Boolean);   /* 目の下のほお（はじめのカメラに入る所） */}catch(e){EYES=[];}
   mesh=new THREE.Mesh(geo,ringPatch(skin.material(null,{press:true})));mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.renderOrder=0;scene.add(mesh);
   /* 肌：部長の肌に、てかり（皮脂）と毛穴を足して焼く。鼻の黒ずみの点（kuro）は入れない（角栓は実体で置くため） */
   {const t0=performance.now();skinTex=skin.bake(HEADW,geo,H.meta,null,bakeOver());skin.use(skinTex);skin.U.uPoreK.value=1.25;renderer.getContext().finish();bakeMs=performance.now()-t0;}
@@ -204,11 +212,20 @@ async function extras(){
 /* 毛穴と角栓を作る（密度のつまみを動かしたときも、作り直す。つめなおしたのと同じになる） */
 function makePlugs(){SU.tank.length=0;SU.items.length=0;SU.tv=0;   /* 吸引器のタンクの中身は、角栓といっしょに作りなおされる */
   if(plugs){scene.remove(plugs.g);const ms=new Set();plugs.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)for(const m of [].concat(o.material))ms.add(m);});for(const m of ms)m.dispose();}   /* 2026-12-06：材質も片づける（もう一度・密度を変えるたびに、前の角栓の材質が残っていた） */
-  const H=P.H,pores=placePores(T,H.pos,P.A.normal,{dax:P.K.dax||0,nostril:H.meta.skin&&H.meta.skin.nostril,dens:S.look.dens,seed:S.seed,nose:NOSES[WHO],mix:MIX,tn:tnOf()});
-  plugs=createPlugs(THREE,{T,pores,U:PU,light:LDIR});plugs.bind(H.pos,P.A.normal,P.soft);plugs.reset();scene.add(plugs.g);if(S.ready){applyLook();ui();}S.dirty=true;}
+  const H=P.H,pores=placePores(T,H.pos,P.A.normal,{dax:P.K.dax||0,nostril:H.meta.skin&&H.meta.skin.nostril,dens:S.look.dens,seed:S.seed,nose:NOSES[WHO],mix:MIX,tn:tnOf(),acne:ACNE_OF(WHO),yk:(P.K&&P.K.yk)||1});
+  if(LOCAL)window.__ACNE={who:WHO,spots:ACNE_OF(WHO),made:pores.filter(p=>p.acne).length,face:pores.filter(p=>['cheek','fore','chin','jaw'].includes(p.zone)).length};
+  plugs=createPlugs(THREE,{T,pores,U:PU,light:LDIR});plugs.bind(H.pos,P.A.normal,P.soft);plugs.reset();plugs.setPusH((canvas.height||600));scene.add(plugs.g);if(S.ready){applyLook();ui();}S.dirty=true;}
 /* ===== 画面の点 → 肌の上の点（鼻のまわりの三角形に、視線を当てる。もとの形で） ===== */
-let PK=null;const _o=new THREE.Vector3(),_d=new THREE.Vector3();
-function pickInit(){const I=T.index,B=P.base,l=[];for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,cx=(B[a]+B[b]+B[c])/3,cy=(B[a+1]+B[b+1]+B[c+1])/3,cz=(B[a+2]+B[b+2]+B[c+2])/3;if(cz>.045&&Math.abs(cx)<.05&&cy>-.085&&cy<.03)l.push(t);}PK=new Int32Array(l);}
+let PK=null,EYES=[],cryT=-9,lastOut=-1;const _o=new THREE.Vector3(),_d=new THREE.Vector3();
+function pickInit(){const I=T.index,B=P.base,Nn=P.A.normal,l=[];
+  /* 2026-12-09：道具を置ける所を顔ぜんぶに広げた（ほお・あご・おでこ・こめかみの角栓とニキビも、道具で押せるように）。
+     前は鼻のまわり（cz>.045・|x|<.05・-.085<y<.03）だけだったので、顔の角栓に道具が届かなかった */
+  for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ax=B[a],ay=B[a+1],az=B[a+2],bx=B[b],by=B[b+1],bz=B[b+2],dx=B[c],dy=B[c+1],dz=B[c+2];
+    const cx=(ax+bx+dx)/3,cy=(ay+by+dy)/3,cz=(az+bz+dz)/3;if(cz<.015||Math.abs(cx)>.075||cy<-.105||cy>.075)continue;   /* 顔の正面（あごの下〜ひたい）の、道具が届く範囲 */
+    const ux=bx-ax,uy=by-ay,uz=bz-az,vx=dx-ax,vy=dy-ay,vz=dz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,A=Math.hypot(nx,ny,nz)/2;
+    if(A<1e-12||nz/(2*A)<.04)continue;   /* うらを向いた面は、道具を置く面にしない（あごの横の、ななめの面は置ける） */
+    l.push(t);}
+  PK=new Int32Array(l);}
 function hitAt(x,y){place();_rc.setFromCamera(ndc(x,y),cam);_o.copy(_rc.ray.origin);_d.copy(_rc.ray.direction);const I=T.index,B=P.base,Nn=P.A.normal;let best=1e9,res=null;
   for(let k=0;k<PK.length;k++){const t=PK[k],a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ax=B[a],ay=B[a+1],az=B[a+2],e1x=B[b]-ax,e1y=B[b+1]-ay,e1z=B[b+2]-az,e2x=B[c]-ax,e2y=B[c+1]-ay,e2z=B[c+2]-az;
     const px=_d.y*e2z-_d.z*e2y,py=_d.z*e2x-_d.x*e2z,pz=_d.x*e2y-_d.y*e2x,det=e1x*px+e1y*py+e1z*pz;if(det<1e-14)continue;   /* うら向きは見ない */
@@ -284,7 +301,16 @@ function newKinds(){if(!plugs)return;for(const g of plugs.drainGori()){sndGori(g
   for(const p of plugs.drainEmerge()){if(SNEW)SX.shot('nuchi',.8,.02);else sndTick(.8);if(navigator.vibrate)try{navigator.vibrate(12);}catch(e){}S.dirty=true;}}
 function sndStop(){sndMove(0);sndWipe(0);SX.quiet();}
 function sndPop(big){if(!AU.ctx||!S.sound)return;const C=AU.ctx,t=C.currentTime,o=C.createOscillator(),g=C.createGain();o.type='sine';o.frequency.setValueAtTime(lerp(520,330,big),t);o.frequency.exponentialRampToValueAtTime(lerp(210,120,big),t+.07);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.11);o.connect(g).connect(AU.out);o.start(t);o.stop(t+.13);}
+/* 角栓・ニキビをとったときの「ウッ…」（2026-12-09、作者の希望：泣き声と涙） */
+function sndCry(){if(!AU.ctx||!S.sound)return;const C=AU.ctx,t=C.currentTime,o=C.createOscillator(),g=C.createGain(),v=C.createOscillator(),vg=C.createGain();
+  o.type='sine';o.frequency.setValueAtTime(440+Math.random()*60,t);o.frequency.exponentialRampToValueAtTime(300,t+.28);o.frequency.exponentialRampToValueAtTime(240,t+.62);
+  v.frequency.value=7.5;vg.gain.value=22;v.connect(vg).connect(o.frequency);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.075,t+.05);g.gain.exponentialRampToValueAtTime(.05,t+.3);g.gain.exponentialRampToValueAtTime(.0001,t+.66);
+  o.connect(g).connect(AU.out);o.start(t);o.stop(t+.7);v.start(t);v.stop(t+.7);}
 function sndSnap(){if(!AU.ctx||!S.sound)return;const C=AU.ctx,t=C.currentTime,o=C.createOscillator(),g=C.createGain();o.type='triangle';o.frequency.setValueAtTime(900,t);o.frequency.exponentialRampToValueAtTime(380,t+.03);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.0001,t+.05);o.connect(g).connect(AU.out);o.start(t);o.stop(t+.06);}
+
+/* 泣き反応：目のふちから涙、そして「ウッ…」 */
+function cryReact(){try{sndCry();if(plugs&&plugs.tears&&EYES.length)plugs.tears(EYES[Math.random()<.5?0:EYES.length-1]);S.dirty=true;}catch(e){}}
 
 /* ===== 押す ===== */
 const OFF=34;   /* 指のときは、輪を指の少し上に出す（指でかくれないように）。いまはウェットティッシュだけ */
@@ -1568,7 +1594,7 @@ function setPh(ph){G.ph=ph;document.body.dataset.ph=ph;S.dirty=true;pkIdleSync()
 function foldSet(on,quiet){on=!!on;const B=document.body;if(B.classList.contains('fold')===on)return;B.classList.toggle('fold',on);const b=$('#fold');b.setAttribute('aria-expanded',on?'false':'true');b.setAttribute('aria-label',on?'帯を開く':'帯をたたむ');if(on){foldSet.pp=PANEL;fit();}else{PANEL=foldSet.pp==null?PANEL:foldSet.pp;S.dirty=true;}if(!quiet)track('panel_fold',{on:on?1:0});}
 $('#fold').addEventListener('click',()=>foldSet(!document.body.classList.contains('fold')));
 /* 鼻のまんなかと向き（毛穴の平均） */
-function noseC(){const c=new THREE.Vector3(),n=new THREE.Vector3();for(const p of plugs.pores){c.x+=p.x;c.y+=p.y;c.z+=p.z;n.x+=p.nx;n.y+=p.ny;n.z+=p.nz;}c.divideScalar(plugs.pores.length);n.normalize();return {c,n};}
+function noseC(){const c=new THREE.Vector3(),n=new THREE.Vector3();let k=0;for(const p of plugs.pores){if(p.zone==='acne'||p.zone==='cheek'||p.zone==='fore'||p.zone==='chin'||p.zone==='jaw')continue;c.x+=p.x;c.y+=p.y;c.z+=p.z;n.x+=p.nx;n.y+=p.ny;n.z+=p.nz;k++;}if(!k)k=1;c.divideScalar(k);n.normalize();return {c,n};}
 /* --- 蒸しタオル --- */
 const ST_MIN=2.5,ST_FULL=5;   /* 秒：とれるようになるまで／いちばんやわらかくなるまで */
 const ST={on:false,t:0,ph:'',k:0,c:new THREE.Vector3(),n:new THREE.Vector3(),q:new THREE.Quaternion(),pts:null,P:[],emit:0};
@@ -1649,12 +1675,15 @@ function finish(){const care=G.ph==='care';toolsOff();document.body.classList.re
   G.fin=[];if(care){if(CT.user)G.fin.push('化粧水');if(MK.done||(MK.ph!=='idle'&&MK.t>3))G.fin.push('シートマスク');}   /* 結果画像の「仕上げ」：使ったものだけ */
   mkClear();if(LO.t>=0){LO.t=-1;lotion.show(0);}
   if(CT.on){CT.on=false;CT.st=null;CT.hov=null;cotton.setVis(0);tentOff();renderer.toneMappingExposure=1.06;WET.U.uSwK.value=0;}G.care=plugs.cooled();
-  freeCv(G.after);G.after=shoot();setPh('end');drawCert();
+  freeCv(G.after);G.after=shoot();setPh('end');drawCert().catch(e=>{console.warn('結果の絵',e);});
   {const r=stat();track('game_finish',Object.assign({out:r.out,wiped:r.wiped,broke:r.broke,left:r.left,all:r.all,sec:Math.round(r.sec),steam:Math.round(G.steamK*100),tries,tw:r.tw,long:r.mm,pack:r.pkAll,pack_out:r.pk,sheets:r.sheets,hera:r.hr,suc:r.su,suc_show:SU.shown,suc_out:SU.outN,suc_pw:SU_PW,hera_vib:HR.vibUsed?1:0,hera_show:HR.shown,snd:SNEW?'new':'old',hera_gate:HR_G,hera_vg:HR_VG,aim:touch?AIM.mode:'mouse',off:touch?AIMK:-1,vol:sndOn()?VOL:0,care:Math.round(G.care*100),lotion:G.fin.includes('化粧水')?1+LO.n:0,mask:MK.done||0},lookP()));}}
 /* いちばん長い1本（mm）：根元まで抜けたもの（プッシャー・ピンセット・ティッシュ）。見た目の大きさのつまみの分も入れる（画面で見えている長さ） */
 function stat(){const st=plugs.st;return {out:st.out,broke:st.broke,wiped:TS.got,left:plugs.left(),all:plugs.pores.length,sec:G.sec,tw:st.tw,pk:st.pk,pkAll:st.pk+st.pkHead,hr:st.hr||0,su:st.su||0,sheets:PA.sheets,fin:G.fin||[],mm:Math.round(st.long*1000*lerp(.8,1.15,S.look.size)*10)/10};}
 async function drawCert(){const c=$('#cert'),x=c.getContext('2d'),r=stat(),F='"Zen Kaku Gothic New","Noto Sans KR","Noto Sans TC","Noto Sans Thai",sans-serif',INK='#2A2521';
-  try{await Promise.all([document.fonts.load('300 40px "Zen Kaku Gothic New"'),document.fonts.load('500 40px "Zen Kaku Gothic New"')]);}catch(e){}
+  /* 2026-12-09 不具合：フォント待ちが返ってこないと、結果のカードが真っ白のままだった。
+     先に地を塗り、フォント待ちは 0.8 秒で打ち切る（あとから描きなおしてもよい） */
+  x.fillStyle='#ECE8E1';x.fillRect(0,0,1080,1080);x.fillStyle=INK;x.textBaseline='alphabetic';
+  try{await Promise.race([Promise.all([document.fonts.load('300 40px "Zen Kaku Gothic New"'),document.fonts.load('500 40px "Zen Kaku Gothic New"')]),new Promise(res=>setTimeout(res,800))]);}catch(e){}
   x.fillStyle='#ECE8E1';x.fillRect(0,0,1080,1080);x.fillStyle=INK;x.textBaseline='alphabetic';
   const sp=(t,X,Y,ls,al)=>{if('letterSpacing' in x)x.letterSpacing=ls+'px';x.textAlign=al||'left';x.fillText(t,X,Y);if('letterSpacing' in x)x.letterSpacing='0px';};
   x.font='300 24px '+F;const bn=TT(WNAME[WHO]+'の鼻');sp(bn,1032,76,TL?0:6,'right');const bw=x.measureText(bn).width+(TL?0:6*bn.length);{let fs=44;const nm=TT(NAME),ls=TL?0:(HKL==='ja'||HKL==='zh-hant'?10:3);for(;fs>24;fs-=2){x.font='500 '+fs+'px '+F;if(x.measureText(nm).width+ls*nm.length<1032-bw-48-40)break;}x.fillStyle=INK;sp(nm,48,78,ls);}
@@ -1680,7 +1709,9 @@ $('#rAgain').addEventListener('click',()=>{wetReset();CT.on=false;mkClear();MK.n
 
 /* ===== まわす ===== */
 let last=performance.now(),acc=0,accN=0,frames=0,fpsT=0;
-function sim(dt){S.t+=dt;newKinds();camStep(dt);padStep(dt);place();if(steamStep(dt))S.dirty=true;if(TW.mode){if(twStep(dt))S.dirty=true;}else{if(twStep(dt))S.dirty=true;if(!HR.mode&&!SU.mode&&pressStep(dt))S.dirty=true;}if((SU.mode||SU.has||SU.items.length||SU.ph!=='idle')&&sucStep(dt))S.dirty=true;if((HR.mode||HR.ph!=='idle'||HR.has||(hera&&hera.mist.visible))&&heraStep(dt))S.dirty=true;   /* ヘラを持っているあいだは、プッシャーの押す処理は回さない（肌の沈みは、ヘラが決める）。持っていなければ、ヘラの処理は1行も回らない */if(tisStep(dt))S.dirty=true;if(paStep(dt))S.dirty=true;if(careStep(dt))S.dirty=true;if(wetStep(dt))S.dirty=true;if(plugs.step(dt))S.dirty=true;}
+function sim(dt){S.t+=dt;newKinds();camStep(dt);padStep(dt);place();
+  /* 角栓・ニキビがとれるたびに、涙 1〜2 滴と「ウッ…」（0.9 秒あけつ）。道具の種類は問わない（plugs.st.out が増えたら） */
+  {const O=plugs?plugs.st.out:0;if(O!==lastOut){if(O>lastOut&&S.t-cryT>.9){cryT=S.t;cryReact();}lastOut=O;}}if(steamStep(dt))S.dirty=true;if(TW.mode){if(twStep(dt))S.dirty=true;}else{if(twStep(dt))S.dirty=true;if(!HR.mode&&!SU.mode&&pressStep(dt))S.dirty=true;}if((SU.mode||SU.has||SU.items.length||SU.ph!=='idle')&&sucStep(dt))S.dirty=true;if((HR.mode||HR.ph!=='idle'||HR.has||(hera&&hera.mist.visible))&&heraStep(dt))S.dirty=true;   /* ヘラを持っているあいだは、プッシャーの押す処理は回さない（肌の沈みは、ヘラが決める）。持っていなければ、ヘラの処理は1行も回らない */if(tisStep(dt))S.dirty=true;if(paStep(dt))S.dirty=true;if(careStep(dt))S.dirty=true;if(wetStep(dt))S.dirty=true;if(plugs.step(dt))S.dirty=true;}
 function frame(now){requestAnimationFrame(frame);if(now-last>1500&&AU.ctx)AU.bad=1;   /* 画面の書きかえが 1.5秒以上とまった＝ほかのアプリへ行っていた（音の仕組みを、次に触ったとき作り直す） */
   const dt=Math.min(.05,(now-last)/1000);last=now;if(!S.ready)return;
   pkIdleSync();heraUI();sucUI();showSync();svHintSync();cntUI();{const n=/^(fly|show|away)$/;SV.near=(n.test(TS.ph)||n.test(PA.ph)||n.test(HR.ph)||n.test(SU.ph)||SU.ph.startsWith('out'))?1:0;}

@@ -131,7 +131,7 @@ export function skinOf(who,over){const K0=SKINS[who]||SKINS.shin,K={...K0,...(ov
 function troubleCanvas(K){const c=document.createElement('canvas');c.width=LW;c.height=LH;const g=c.getContext('2d'),tx=x=>(x-LTX0)*LPX,ty=y=>(LTY0+LTH-y)*LPX;
   g.fillStyle='#000';g.fillRect(0,0,LW,LH);g.globalCompositeOperation='lighter';
   let sd=0xAC4E;const rr=(a,b)=>{sd=(sd*1664525+1013904223)>>>0;const r=sd/4294967296;return a===undefined?r:a+(b-a)*r;};
-  const ZK=[null,[3,0,0,0,0,1.2],[0,0,1,2,1,0],[0,2.5,2.5,0,0,0]][K.acneZ|0],Z=[[0,.046,.03,.011,3],[0,-.1,.017,.011,2.5],[.05,-.084,.011,.016,2.5],[.044,-.036,.014,.014,2],[.022,-.03,.004,.008,1],[.057,.028,.008,.012,1]].map((z,i)=>ZK?[z[0],z[1],z[2],z[3],ZK[i]]:z),ZW=Z.reduce((a,z)=>a+z[4],0),SZ=K.acneS||1;   /* 場所（計画の6の3-B）：その所だけの重み。顔ぜんぶ（0）は今までと同じ。大きさ SZ は半径に掛けるだけ（乱数の並びは変えない） */
+  const ZK=[null,[3,0,0,0,0,1.2],[0,0,1,2,1,0],[0,2.5,2.5,0,0,0]][K.acneZ|0],Z=[[.038,-.0348,.014,.013,2.4],[.036,-.0522,.010,.007,1.2],[.050,-.0180,.008,.007,1.0]].map((z,i)=>ZK?[z[0],z[1],z[2],z[3],ZK[i]]:z),ZW=Z.reduce((a,z)=>a+z[4],0),SZ=K.acneS||1;   /* 場所（計画の6の3-B）：その所だけの重み。顔ぜんぶ（0）は今までと同じ。大きさ SZ は半径に掛けるだけ（乱数の並びは変えない） */
   const dot=(x,y,r,col,a,st=[[0,1],[.4,.75],[.75,.25],[1,0]])=>{const gr=g.createRadialGradient(tx(x),ty(y),0,tx(x),ty(y),Math.max(1,r*LPX));for(const [s,k] of st)gr.addColorStop(s,col.replace('A',(a*k).toFixed(4)));g.fillStyle=gr;g.fillRect(tx(x)-r*LPX,ty(y)-r*LPX,2*r*LPX,2*r*LPX);};
   const at=()=>{let w=rr()*ZW,z=Z.find(q=>q[4]>0);for(const q of Z){if(q[4]<=0)continue;if((w-=q[4])<=0){z=q;break;}}const sg=z[0]===0?1:rr()<.5?-1:1,a=rr()*Math.PI*2,k=Math.sqrt(rr());return [(z[0]+Math.cos(a)*z[2]*k)*sg,z[1]+Math.sin(a)*z[3]*k];};
   for(let i=0;i<K.acne;i++){const [x,y]=at(),big=rr();

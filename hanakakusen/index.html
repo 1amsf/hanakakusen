@@ -133,9 +133,11 @@ body.ready[data-ph=care] #careTools{display:flex}
 /* お客さまをえらぶ（2026-12-04）。えらぶとスマホに覚えて読みこみ直す（顔ごと作り直すため） */
 #who{display:flex;align-items:center;gap:4px;margin:2px 0 0}
 #who span{flex:none;margin-right:6px;font-size:11.5px;letter-spacing:.12em;opacity:.7}
-#who button{flex:1;min-height:44px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--sumi);font:inherit;font-size:14px;letter-spacing:.12em;opacity:.65}
+#who button{flex:1;min-height:44px;padding:0 2px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--sumi);font:inherit;font-size:14px;letter-spacing:.12em;opacity:.65}
 #who button.on{opacity:1;border-bottom:2px solid var(--sumi);font-weight:500}
 html.th #who button,html.xl #who button{letter-spacing:.02em;font-size:13px}
+/* 2026-12-09：お客さまが5人になったので、字を少し小さく・つめて、1行におさまるように */
+#who button{font-size:13px;letter-spacing:.04em}#who span{font-size:10.5px;margin-right:3px}
 .how{margin:0;padding:0 0 0 1.3em;font-size:12px;line-height:1.9;letter-spacing:.06em;opacity:.8}
 .note{margin:0;font-size:10.5px;opacity:.6;letter-spacing:.04em;line-height:1.6}
 button.main,#result button{min-height:48px;border:1px solid var(--sumi);background:none;color:var(--sumi);font:inherit;font-size:14px;letter-spacing:.16em}
@@ -478,7 +480,7 @@ html.xl .tmini .tg{letter-spacing:0;font-size:9.5px}
   <div class="tbot">
     <p class="lead">部長の鼻を、きれいにする。</p>
     <ol class="how"><li>蒸しタオルで、あたためる</li><li>プッシャーやヘラで、押し出す</li><li>吸引器で、ゆっくり吸う</li><li>ピンセットで、つまんで抜く</li><li>毛穴パックで、一気にとる</li><li>ウェットティッシュで、ふきとる</li><li>冷やしたコットンで、引きしめる</li></ol>
-    <div id="who" role="group" aria-label="お客さま"><span>お客さま</span><button type="button" data-w="boss">部長</button><button type="button" data-w="shin">新卒</button><button type="button" data-w="senpai">先輩</button><button type="button" data-w="senmu" class="smu">専務</button></div>
+    <div id="who" role="group" aria-label="お客さま"><span>お客さま</span><button type="button" data-w="boss">部長</button><button type="button" data-w="shin">新卒</button><button type="button" data-w="senpai">先輩</button><button type="button" data-w="senmu" class="smu">専務</button><button type="button" data-w="shacho" class="smu">社長</button></div>
     <p class="mnote" id="newsLatest"><span class="up">12/08 更新</span>帯と設定を見やすくしました</p>
     <button id="newsOpen" class="nlink" type="button">これまでの更新を見る</button>
     <button id="go" class="main">はじめる</button>

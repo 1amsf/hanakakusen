@@ -1,0 +1,8 @@
+# 執行時產生的資料（意見箱），不要進版控
+koe_inbox/
+# 截圖（本機用；想放進 repo 就把這行刪掉）
+preview/
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
